@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATTACK AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-black text-white min-h-screen flex flex-col justify-between">
+
+    <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-zinc-900">
+        <h1 class="text-xl font-bold text-cyan-400">ATTACK AI</h1>
+        <select id="mode" class="bg-zinc-800 text-white p-2 rounded border border-cyan-500">
+            <option value="normal">โหมดปกติ</option>
+            <option value="expert">โหมดผู้เชี่ยวชาญ</option>
+            <option value="dumb">โหมดไอเอ๋อ</option>
+        </select>
+    </div>
+
+    <div id="chatBox" class="flex-1 p-4 overflow-y-auto space-y-4 max-w-2xl mx-auto w-full">
+        <div class="bg-zinc-800 p-3 rounded-lg w-fit max-w-[80%] border border-cyan-500/30">
+            ยินดีต้อนรับสู่ ATTACK AI มีอะไรให้ช่วยไหมครับ?
+        </div>
+    </div>
+
+    <div class="p-4 bg-zinc-900 border-t border-gray-800 max-w-2xl mx-auto w-full">
+        <form id="chatForm" class="flex gap-2 items-center">
+            <input type="file" id="imageInput" accept="image/*" class="hidden">
+            <button type="button" onclick="document.getElementById('imageInput').click()" class="bg-zinc-700 px-3 py-2 rounded text-sm hover:bg-zinc-600">📷</button>
+            <input type="text" id="userInput" placeholder="พิมพ์ข้อความที่นี่..." class="flex-1 p-2 rounded bg-zinc-800 text-white outline-none border border-zinc-700 focus:border-cyan-500">
+            <button type="submit" class="bg-cyan-500 text-black font-bold px-4 py-2 rounded">ส่ง</button>
+        </form>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chatBox');
+        const chatForm = document.getElementById('chatForm');
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('userInput');
+            const fileInput = document.getElementById('imageInput');
+            const mode = document.getElementById('mode').value;
+
+            if (!input.value && !fileInput.files[0]) return;
+
+            const userDiv = document.createElement('div');
+            userDiv.className = 'bg-cyan-600 text-white p-3 rounded-lg w-fit max-w-[80%] ml-auto';
+            userDiv.innerText = input.value || "[ส่งรูปภาพ]";
+            chatBox.appendChild(userDiv);
+
+            let imageBase64 = null;
+            let mimeType = null;
+
+            if (fileInput.files[0]) {
+                const file = fileInput.files[0];
+                mimeType = file.type;
+                imageBase64 = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result.split(',')[1]);
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            const messageText = input.value;
+            input.value = '';
+            fileInput.value = '';
+
+            const aiDiv = document.createElement('div');
+            aiDiv.className = 'bg-zinc-800 p-3 rounded-lg w-fit max-w-[80%] border border-cyan-500/30';
+            aiDiv.innerText = 'ATTACK AI กำลังคิด...';
+            chatBox.appendChild(aiDiv);
+
+            try {
+                const res = await fetch('/.netlify/functions/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: messageText, mode, imageBase64, mimeType })
+                });
+                const data = await res.json();
+                aiDiv.innerText = data.reply || "เกิดข้อผิดพลาด";
+            } catch (err) {
+                aiDiv.innerText = "ไม่สามารถเชื่อมต่อกับ ATTACK AI ได้";
+            }
+        });
+    </script>
+</body>
+</html>
