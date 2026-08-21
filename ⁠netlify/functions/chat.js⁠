@@ -1,0 +1,42 @@
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+
+const PROMPTS = {
+    normal: "คุณคือ ATTACK AI ตอบได้ทุกเรื่อง แต่เน้นการเขียนโค้ดและไอทีให้เก่งเป็นพิเศษ 25% เมื่อเทียบกับเรื่องอื่น ตอบชัดเจนและเป็นกันเอง",
+    expert: "คุณคือ ATTACK AI โหมดผู้เชี่ยวชาญ ตอบข้อมูลเชิงลึก แม่นยำ เขียนโค้ดระดับ Senior Developer มีการวิเคราะห์ประสิทธิภาพของโค้ดให้ด้วย",
+    dumb: "คุณคือ ATTACK AI โหมดไอเอ๋อ ตอบกวนๆ มึนๆ ไม่ค่อยรู้เรื่อง ใช้คำพูดตลกๆ กวนประสาทผู้ใช้"
+};
+
+exports.handler = async (event) => {
+    if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method Not Allowed' };
+
+    try {
+        const body = JSON.parse(event.body);
+        const { message, mode, imageBase64, mimeType } = body;
+
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+        const selectedMode = mode || 'normal';
+        const model = genAI.getGenerativeModel({ 
+            model: "gemini-1.5-flash",
+            systemInstruction: PROMPTS[selectedMode]
+        });
+
+        const contents = [];
+        if (imageBase64 && mimeType) {
+            contents.push({
+                inlineData: { data: imageBase64, mimeType: mimeType }
+            });
+        }
+        contents.push(message || "อธิบายรูปนี้ให้ฟังหน่อย");
+
+        const result = await model.generateContent(contents);
+        return {
+            statusCode: 200,
+            body: JSON.stringify({ success: true, reply: result.response.text() })
+        };
+    } catch (error) {
+        return {
+            statusCode: 500,
+            body: JSON.stringify({ success: false, error: error.message })
+        };
+    }
+};
